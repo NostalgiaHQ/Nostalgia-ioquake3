@@ -20,15 +20,15 @@ jobs:
       matrix:
         include:
           - { name: linux-x64, os: ubuntu-22.04 }
-          - { name: macos-arm64, os: macos-15 }
-          - { name: macos-x64, os: macos-15-intel }
+          # One build for both of Apple's processors: cmake/platforms/macos.cmake asks for arm64 and x86_64.
+          - { name: macos, os: macos-15-intel }
           - { name: windows-x64, os: windows-2022 }
     steps:
       - uses: actions/checkout@v4
       - name: Compile
         if: runner.os != 'Windows'
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_CLIENT=NO -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_CLIENT=NO
           cmake --build build
       - name: Compile (Windows)
         if: runner.os == 'Windows'
@@ -42,6 +42,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then server=ioq3ded.exe; fi
           test -f "build/Release/$server"
           for code in qagame cgame ui; do test -f "build/Release/baseq3/vm/$code.qvm"; done
+          if [ "$RUNNER_OS" = macOS ]; then
+            archs=$(lipo -archs "build/Release/$server")
+            echo "$archs" | grep -q arm64
+            echo "$archs" | grep -q x86_64
+          fi
           cp COPYING.txt build/Release/
           tar -czf "ioq3ded-${{ matrix.name }}.tar.gz" -C build/Release "$server" baseq3/vm COPYING.txt
       - uses: actions/upload-artifact@v4

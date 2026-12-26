@@ -23,8 +23,8 @@ Native builds behave as upstream's do: the first two changes are inside `#ifdef 
 
 `.github/workflows/engine.yml` builds, on every push to `feat/nostalgia`:
 
-- `ioq3ded-<system>.tar.gz` for Linux x64, macOS arm64, macOS x64 and Windows x64: the dedicated server and the game
-  code it runs (`baseq3/vm/*.qvm`);
+- `ioq3ded-<system>.tar.gz` for Linux x64, macOS (one file for arm64 and x64) and Windows x64: the dedicated server
+  and the game code it runs (`baseq3/vm/*.qvm`);
 - `ioquake3-web.tar.gz`: the browser client (`ioquake3.js`, `ioquake3.wasm`).
 
 A tag that starts with `engine-` (for example `engine-2026-12-26`) publishes them as a release with a `SHA256SUMS`
