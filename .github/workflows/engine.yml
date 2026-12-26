@@ -1,0 +1,100 @@
+name: Engine
+# Builds what Nostalgia installs: the dedicated server with its game code for each system, and the browser client.
+# Pushing a tag that starts with engine- publishes them as a release, each file listed in SHA256SUMS.
+on:
+  push:
+    branches: [feat/nostalgia]
+    tags: ['engine-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-22.04 }
+          - { name: macos-arm64, os: macos-15 }
+          - { name: macos-x64, os: macos-15-intel }
+          - { name: windows-x64, os: windows-2022 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        if: runner.os != 'Windows'
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_CLIENT=NO -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build
+      - name: Compile (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -DBUILD_CLIENT=NO
+          cmake --build build --config Release
+      - name: Package
+        shell: bash
+        run: |
+          server=ioq3ded
+          if [ "$RUNNER_OS" = Windows ]; then server=ioq3ded.exe; fi
+          test -f "build/Release/$server"
+          for code in qagame cgame ui; do test -f "build/Release/baseq3/vm/$code.qvm"; done
+          cp COPYING.txt build/Release/
+          tar -czf "ioq3ded-${{ matrix.name }}.tar.gz" -C build/Release "$server" baseq3/vm COPYING.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.name }}
+          path: ioq3ded-${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  web:
+    name: Browser client
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v13
+        with:
+          version: 7.0.5
+      - name: Compile
+        run: |
+          emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_GAME_QVMS=NO
+          cmake --build build
+      - name: Package
+        run: |
+          test -f build/Release/ioquake3.js
+          test -f build/Release/ioquake3.wasm
+          cp COPYING.txt build/Release/
+          tar -czf ioquake3-web.tar.gz -C build/Release ioquake3.js ioquake3.wasm COPYING.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: ioquake3-web.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/engine-')
+    needs: [server, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        working-directory: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Built from commit $GITHUB_SHA of this repository. The source code is this repository at this tag. Licence: GPL-2.0, in COPYING.txt and in every archive." \
+            -- *
