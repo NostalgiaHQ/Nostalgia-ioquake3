@@ -520,6 +520,24 @@ qboolean	NET_IsLocalAddress( netadr_t adr ) {
 
 //=============================================================================
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// The page carries the packets: over WebTransport datagrams to a bridge beside the server, which passes them on as
+// UDP. The server is always at this address, whatever the page connects through.
+#define WEB_SERVER_IP { 192, 0, 2, 1 }
+#define WEB_SERVER_PORT 27960
+
+EM_JS(void, Web_SendPacket, (const void *data, int length), {
+	if (Module.netSend) Module.netSend(HEAPU8.subarray(data, data + length));
+});
+
+// Copies the next waiting packet to `data` and returns its length, or 0 when none waits.
+EM_JS(int, Web_GetPacket, (void *data, int max), {
+	return Module.netRecv ? Module.netRecv(HEAPU8, data, max) : 0;
+});
+#endif
+
 /*
 ==================
 NET_GetPacket
@@ -533,7 +551,24 @@ qboolean NET_GetPacket(netadr_t *net_from, msg_t *net_message, fd_set *fdr)
 	struct sockaddr_storage from;
 	socklen_t	fromlen;
 	int		err;
-	
+
+#ifdef __EMSCRIPTEN__
+	{
+		static const byte server[4] = WEB_SERVER_IP;
+
+		ret = Web_GetPacket( net_message->data, net_message->maxsize );
+		if( ret <= 0 || ret >= net_message->maxsize )
+			return qfalse;
+		memset( net_from, 0, sizeof( *net_from ) );
+		net_from->type = NA_IP;
+		memcpy( net_from->ip, server, sizeof( server ) );
+		net_from->port = BigShort( WEB_SERVER_PORT );
+		net_message->readcount = 0;
+		net_message->cursize = ret;
+		return qtrue;
+	}
+#endif
+
 	if(ip_socket != INVALID_SOCKET && FD_ISSET(ip_socket, fdr))
 	{
 		fromlen = sizeof(from);
@@ -650,6 +685,12 @@ Sys_SendPacket
 void Sys_SendPacket( int length, const void *data, netadr_t to ) {
 	int				ret = SOCKET_ERROR;
 	struct sockaddr_storage	addr;
+
+#ifdef __EMSCRIPTEN__
+	if( to.type == NA_IP )
+		Web_SendPacket( data, length );
+	return;
+#endif
 
 	if( to.type != NA_BROADCAST && to.type != NA_IP && to.type != NA_IP6 && to.type != NA_MULTICAST6)
 	{
@@ -1670,6 +1711,12 @@ void NET_Sleep(int msec)
 		msec = 0;
 
 	FD_ZERO(&fdr);
+
+#ifdef __EMSCRIPTEN__
+	// The browser's own loop does the waiting.
+	NET_Event(&fdr);
+	return;
+#endif
 
 	if(ip_socket != INVALID_SOCKET)
 	{
