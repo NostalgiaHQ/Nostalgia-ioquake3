@@ -81,6 +81,10 @@ QGL_ARB_vertex_array_object_PROCS;
 QGL_EXT_direct_state_access_PROCS;
 #undef GLE
 
+#ifdef __EMSCRIPTEN__
+static glconfig_t webConfig;
+#endif
+
 /*
 ===============
 GLimp_Shutdown
@@ -89,6 +93,16 @@ GLimp_Shutdown
 void GLimp_Shutdown( void )
 {
 	ri.IN_Shutdown();
+
+#ifdef __EMSCRIPTEN__
+	// A canvas has one context for its whole life, and a deleted one can't be made again. The window and context
+	// stay for the next GLimp_Init, with what was learned about them.
+	if( SDL_window && SDL_glContext )
+	{
+		webConfig = glConfig;
+		return;
+	}
+#endif
 
 	SDL_QuitSubSystem( SDL_INIT_VIDEO );
 }
@@ -1094,6 +1108,15 @@ void GLimp_Init( qboolean fixedFunction )
 	}
 
 	ri.Sys_GLimpInit( );
+
+#ifdef __EMSCRIPTEN__
+	if( SDL_window && SDL_glContext && webConfig.vidWidth )
+	{
+		glConfig = webConfig;
+		glConfig.extensions_string[0] = 0;
+		goto success;
+	}
+#endif
 
 	// Create the window and set up the context
 	if(GLimp_StartDriverAndSetMode(r_mode->integer, r_fullscreen->integer, r_noborder->integer, fixedFunction))
