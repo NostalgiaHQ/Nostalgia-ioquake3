@@ -13,11 +13,13 @@ December 2026:
 | File | Change |
 |---|---|
 | `code/qcommon/net_ip.c` | Under Emscripten the engine opens no socket. Packets go out through `Module.netSend(bytes)` and come in from `Module.netRecv(heap, at, max)`, so the page can carry them over WebTransport to a bridge beside the server. The server is always seen at 192.0.2.1:27960. |
-| `code/sdl/sdl_glimp.c` | Under Emscripten the window and the WebGL context are kept across renderer restarts, because a canvas has one context for its whole life. |
+| `code/sdl/sdl_glimp.c` | Under Emscripten the window and the WebGL context are kept across renderer restarts, because a canvas has one context for its whole life. A restart gives the canvas the size `r_customwidth` and `r_customheight` ask for (with `r_mode -1`), so the page can change the picture's size during a game. |
+| `code/sdl/sdl_input.c` | Under Emscripten a resize of the window changes nothing: the page chooses the picture's size, and shows the canvas at any size it likes. |
+| `code/client/cl_main.c` | Under Emscripten the engine asks the page for console commands once a frame, `Module.nextCommand()` (a string, or nothing when none waits; at most 64 a frame, each under 1024 bytes), and tells it the connection's state and ping when either changes, `Module.onState(state, ping)`. The state is `connstate_t`: 1 disconnected, 3 connecting, 4 challenging, 5 connected, 6 loading, 7 primed, 8 in the game. The ping is 0 outside a game. |
 | `cmake/platforms/macos.cmake` | A build without the client skips the macOS app bundle step. |
 | `.github/workflows/` | Upstream's `build.yml` is replaced by `engine.yml`, which builds only what Nostalgia installs. |
 
-Native builds behave as upstream's do: the first two changes are inside `#ifdef __EMSCRIPTEN__`.
+Native builds behave as upstream's do: the changes to the engine's code are inside `#ifdef __EMSCRIPTEN__`.
 
 ## Builds
 
