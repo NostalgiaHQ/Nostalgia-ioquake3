@@ -23,6 +23,9 @@ if(BUILD_MACOS_APP)
 endif()
 
 function(finish_macos_app)
+    if(NOT BUILD_CLIENT)
+        return()
+    endif()
     get_filename_component(MACOS_ICON_FILE ${MACOS_ICON_PATH} NAME)
 
     set(MACOS_APP_BUNDLE_NAME ${CLIENT_NAME})
