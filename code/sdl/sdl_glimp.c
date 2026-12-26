@@ -1112,8 +1112,22 @@ void GLimp_Init( qboolean fixedFunction )
 #ifdef __EMSCRIPTEN__
 	if( SDL_window && SDL_glContext && webConfig.vidWidth )
 	{
+		int width, height;
+		float aspect;
+
 		glConfig = webConfig;
 		glConfig.extensions_string[0] = 0;
+
+		// The page changes the picture's size with r_customwidth and r_customheight, then vid_restart: the canvas
+		// takes the new size and keeps its context.
+		if( r_mode->integer == -1 && R_GetModeInfo( &width, &height, &aspect, r_mode->integer ) &&
+			width > 0 && height > 0 && ( width != glConfig.vidWidth || height != glConfig.vidHeight ) )
+		{
+			SDL_SetWindowSize( SDL_window, width, height );
+			glConfig.vidWidth = width;
+			glConfig.vidHeight = height;
+			glConfig.windowAspect = aspect;
+		}
 		goto success;
 	}
 #endif

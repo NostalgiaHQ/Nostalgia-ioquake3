@@ -1166,6 +1166,10 @@ static void IN_ProcessEvents( void )
 				switch( e.window.event )
 				{
 					case SDL_WINDOWEVENT_RESIZED:
+#ifdef __EMSCRIPTEN__
+						// The page chooses the picture's size, whatever size the canvas is shown at.
+						break;
+#else
 						{
 							int width, height;
 
@@ -1194,6 +1198,7 @@ static void IN_ProcessEvents( void )
 							vidRestartTime = Sys_Milliseconds( ) + 1000;
 						}
 						break;
+#endif
 
 					case SDL_WINDOWEVENT_MINIMIZED:    Cvar_SetValue( "com_minimized", 1 ); break;
 					case SDL_WINDOWEVENT_RESTORED:
