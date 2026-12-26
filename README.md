@@ -1,3 +1,5 @@
+> **This is Nostalgia's fork of ioquake3.** What it changes, and why, is in [NOSTALGIA.md](NOSTALGIA.md).
+
 ![Build](https://github.com/ioquake/ioq3/workflows/Build/badge.svg)
 
                    ,---------------------------------------.
