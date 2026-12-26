@@ -2965,11 +2965,61 @@ CL_Frame
 
 ==================
 */
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// The page around the canvas has the player's settings and a menu of its own, and shows how the join goes.
+
+// Copies the page's next console command to `text` and returns its length, or 0 when none waits.
+EM_JS(int, Web_GetCommand, (char *text, int max), {
+	if (!Module.nextCommand) return 0;
+	var command = Module.nextCommand();
+	if (!command) return 0;
+	var bytes = new TextEncoder().encode(command);
+	if (bytes.length >= max) return 0;
+	HEAPU8.set(bytes, text);
+	HEAPU8[text + bytes.length] = 0;
+	return bytes.length;
+});
+
+// Tells the page the connection's state (connstate_t) and, in a game, the ping.
+EM_JS(void, Web_State, (int state, int ping), {
+	if (Module.onState) Module.onState(state, ping);
+});
+
+#define WEB_COMMANDS_PER_FRAME 64
+
+static void CL_WebFrame( void )
+{
+	static int	lastState = -1, lastPing = -1;
+	char		text[MAX_STRING_CHARS];
+	int			i, ping;
+
+	for( i = 0; i < WEB_COMMANDS_PER_FRAME && Web_GetCommand( text, sizeof( text ) ) > 0; i++ )
+	{
+		Cbuf_AddText( text );
+		Cbuf_AddText( "\n" );
+	}
+
+	ping = clc.state == CA_ACTIVE ? cl.snap.ping : 0;
+	if( clc.state != lastState || ping != lastPing )
+	{
+		lastState = clc.state;
+		lastPing = ping;
+		Web_State( lastState, lastPing );
+	}
+}
+#endif
+
 void CL_Frame ( int msec ) {
 
 	if ( !com_cl_running->integer ) {
 		return;
 	}
+
+#ifdef __EMSCRIPTEN__
+	CL_WebFrame();
+#endif
 
 #ifdef USE_HTTP
 	if(clc.httpUsed) {
