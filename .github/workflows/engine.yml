@@ -35,6 +35,9 @@ jobs:
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -DBUILD_CLIENT=NO
           cmake --build build --config Release
+      - name: Take commands from a pipe
+        shell: bash
+        run: node .github/pipe-check.mjs "build/Release/ioq3ded$([ "$RUNNER_OS" = Windows ] && echo .exe)"
       - name: Package
         shell: bash
         run: |

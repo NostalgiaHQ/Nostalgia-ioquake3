@@ -49,6 +49,13 @@ static int qconsole_cursor;
 static HANDLE qconsole_hout;
 static HANDLE qconsole_hin;
 
+// Another program started the server and holds the other end of its input: commands come
+// as lines of text, and there is no console window to draw an edit line in.
+static qboolean qconsole_piped = qfalse;
+static char qconsole_pipe[ MAX_EDIT_LINE ];
+static int qconsole_pipelen = 0;
+static qboolean qconsole_pipeskip = qfalse;
+
 /*
 ==================
 CON_ColorCharToAttrib
@@ -267,11 +274,71 @@ static void CON_Hide( void )
 
 /*
 ==================
+CON_PipeInput
+
+The next whole line from the program that started the server, or NULL while there is none.
+Never waits: the server's frames go on.
+==================
+*/
+static char *CON_PipeInput( void )
+{
+	static char line[ MAX_EDIT_LINE ];
+	DWORD waiting = 0, count = 0;
+	DWORD space = sizeof( qconsole_pipe ) - qconsole_pipelen;
+	char *end;
+	int length, used;
+
+	if( space > 0 && PeekNamedPipe( qconsole_hin, NULL, 0, NULL, &waiting, NULL ) && waiting > 0 )
+	{
+		if( waiting > space )
+			waiting = space;
+
+		if( ReadFile( qconsole_hin, qconsole_pipe + qconsole_pipelen, waiting, &count, NULL ) )
+			qconsole_pipelen += count;
+	}
+
+	end = memchr( qconsole_pipe, '\n', qconsole_pipelen );
+	if( !end )
+	{
+		// A line longer than the server takes is dropped, up to its end
+		if( qconsole_pipelen == sizeof( qconsole_pipe ) )
+		{
+			qconsole_pipelen = 0;
+			qconsole_pipeskip = qtrue;
+		}
+		return NULL;
+	}
+
+	length = end - qconsole_pipe;
+	used = length + 1;
+	if( length > 0 && qconsole_pipe[ length - 1 ] == '\r' )
+		length--;
+
+	memcpy( line, qconsole_pipe, length );
+	line[ length ] = '\0';
+
+	qconsole_pipelen -= used;
+	memmove( qconsole_pipe, qconsole_pipe + used, qconsole_pipelen );
+
+	if( qconsole_pipeskip )
+	{
+		qconsole_pipeskip = qfalse;
+		return NULL;
+	}
+
+	return length ? line : NULL;
+}
+
+/*
+==================
 CON_Shutdown
 ==================
 */
 void CON_Shutdown( void )
 {
+	if( qconsole_piped )
+		return;
+
 	CON_Hide( );
 	SetConsoleMode( qconsole_hin, qconsole_orig_mode );
 	SetConsoleCursorInfo( qconsole_hout, &qconsole_orig_cursorinfo );
@@ -296,6 +363,12 @@ void CON_Init( void )
 	qconsole_hin = GetStdHandle( STD_INPUT_HANDLE );
 	if( qconsole_hin == INVALID_HANDLE_VALUE )
 		return;
+
+	if( GetFileType( qconsole_hin ) == FILE_TYPE_PIPE )
+	{
+		qconsole_piped = qtrue;
+		return;
+	}
 
 	qconsole_hout = GetStdHandle( STD_OUTPUT_HANDLE );
 	if( qconsole_hout == INVALID_HANDLE_VALUE )
@@ -335,6 +408,9 @@ char *CON_Input( void )
 	WORD key = 0;
 	int i;
 	int newlinepos = -1;
+
+	if( qconsole_piped )
+		return CON_PipeInput( );
 
 	if( !GetNumberOfConsoleInputEvents( qconsole_hin, &events ) )
 		return NULL;
@@ -546,6 +622,15 @@ CON_Print
 */
 void CON_Print( const char *msg )
 {
+	if( qconsole_piped )
+	{
+		if( com_ansiColor && com_ansiColor->integer )
+			Sys_AnsiColorPrint( msg );
+		else
+			fputs( msg, stderr );
+		return;
+	}
+
 	CON_Hide( );
 
 	CON_WindowsColorPrint( msg );
