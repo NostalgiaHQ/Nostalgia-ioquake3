@@ -246,6 +246,10 @@ void CL_ConfigstringModified( void ) {
 		CL_SystemInfoChanged();
 	}
 
+#ifdef __EMSCRIPTEN__
+	CL_WebConfigstring( index );
+#endif
+
 }
 
 
@@ -335,6 +339,9 @@ rescan:
 		// reparse the string, because Con_ClearNotify() may have done another Cmd_TokenizeString()
 		Cmd_TokenizeString( s );
 		Com_Memset( cl.cmds, 0, sizeof( cl.cmds ) );
+#ifdef __EMSCRIPTEN__
+		CL_WebServerCommand( s );
+#endif
 		return qtrue;
 	}
 
@@ -358,6 +365,10 @@ rescan:
 	}
 
 	// we may want to put a "connect to other server" command here
+
+#ifdef __EMSCRIPTEN__
+	CL_WebServerCommand( s );
+#endif
 
 	// cgame can now act on the command
 	return qtrue;

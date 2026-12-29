@@ -16,12 +16,26 @@ December 2026:
 | `code/sdl/sdl_glimp.c` | Under Emscripten the window and the WebGL context are kept across renderer restarts, because a canvas has one context for its whole life. A restart gives the canvas the size `r_customwidth` and `r_customheight` ask for (with `r_mode -1`), so the page can change the picture's size during a game. |
 | `code/sdl/sdl_input.c` | Under Emscripten a resize of the window changes nothing: the page chooses the picture's size, and shows the canvas at any size it likes. |
 | `code/client/cl_main.c` | Under Emscripten the engine asks the page for console commands once a frame, `Module.nextCommand()` (a string, or nothing when none waits; at most 64 a frame, each under 1024 bytes), and tells it the connection's state and ping when either changes, `Module.onState(state, ping)`. The state is `connstate_t`: 1 disconnected, 3 connecting, 4 challenging, 5 connected, 6 loading, 7 primed, 8 in the game. The ping is 0 outside a game. |
+| `code/client/cl_web.c`, `cl_main.c`, `cl_cgame.c`, `cl_parse.c`, `client.h` | Under Emscripten the engine tells the page what a HUD of its own needs, when the page has `Module.onSnap`. See [The page's HUD](#the-pages-hud). |
+| `code/cgame/cg_draw.c` | With `cg_draw2D 0` the game's code still looks for the player under the crosshair, so that a HUD drawn by the page can name them. This one is in every build. |
 | `code/sys/con_win32.c` | On Windows a server whose input is a pipe reads its commands from it, a line at a time, as the other systems' servers do, and prints as they do. In a console window nothing changes. |
 | `cmake/platforms/macos.cmake` | A build without the client skips the macOS app bundle step. |
 | `.github/workflows/` | Upstream's `build.yml` is replaced by `engine.yml`, which builds only what Nostalgia installs and checks that each server takes commands from a pipe (`.github/pipe-check.mjs`). |
 
-Native builds behave as upstream's do, but for the Windows console's pipe: the other changes to the engine's code are
-inside `#ifdef __EMSCRIPTEN__`.
+Native builds behave as upstream's do, but for the Windows console's pipe and the crosshair's player with `cg_draw2D 0`:
+the other changes to the engine's code are inside `#ifdef __EMSCRIPTEN__`.
+
+### The page's HUD
+
+- `Module.onSnap(values)`: once for each new snapshot in a game, 80 signed 32-bit numbers, valid only during the call. The
+  first is the layout's version, 1. Then: server time, the client's own number, the number of the player shown (another
+  one when following), `pm_type`, `pm_flags`, the weapon held, the weapon chosen, the player under the crosshair (-1 for
+  none), `eventSequence`, `events[2]`, `eventParms[2]`, `externalEvent`, `externalEventParm`, and then `stats[16]`,
+  `persistant[16]`, `powerups[16]` and `ammo[16]`.
+- `Module.onEvent(event, parm, other, other2)`: once for each kill (`EV_OBITUARY`), global pickup and team sound.
+- `Module.onConfig(index, text)`: each config string but the models' and sounds' names, at a new map and when one changes.
+  At a new map a call with -1 comes first: forget the last map's.
+- `Module.onServerCommand(text)`: each command the game's code is about to take, such as chat and scores.
 
 ## Builds
 

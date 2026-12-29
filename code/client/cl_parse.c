@@ -550,6 +550,10 @@ void CL_ParseGamestate( msg_t *msg ) {
 
 	// make sure the game starts
 	Cvar_Set( "cl_paused", "0" );
+
+#ifdef __EMSCRIPTEN__
+	CL_WebGamestate();
+#endif
 }
 
 

@@ -3008,6 +3008,8 @@ static void CL_WebFrame( void )
 		lastPing = ping;
 		Web_State( lastState, lastPing );
 	}
+
+	CL_WebHud();
 }
 #endif
 

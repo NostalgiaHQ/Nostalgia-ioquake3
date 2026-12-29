@@ -641,3 +641,12 @@ qboolean CL_VideoRecording( void );
 //
 void CL_WriteDemoMessage ( msg_t *msg, int headerBytes );
 
+#ifdef __EMSCRIPTEN__
+//
+// cl_web.c
+//
+void CL_WebHud( void );
+void CL_WebGamestate( void );
+void CL_WebConfigstring( int index );
+void CL_WebServerCommand( const char *text );
+#endif

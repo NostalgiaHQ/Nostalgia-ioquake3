@@ -2532,6 +2532,10 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	}
 
 	if ( cg_draw2D.integer == 0 ) {
+		// a HUD drawn by someone else can still ask who is under the crosshair (CG_CROSSHAIR_PLAYER)
+		if ( !cg.renderingThirdPerson ) {
+			CG_ScanForCrosshairEntity();
+		}
 		return;
 	}
 
