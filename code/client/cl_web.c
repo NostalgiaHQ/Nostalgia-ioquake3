@@ -55,7 +55,7 @@ EM_JS( void, Web_ServerCommand, ( const char *text ), {
 // Everything the page may ask about but the models' and sounds' names.
 static qboolean CL_WebWantsConfigstring( int index )
 {
-	return index < CS_MODELS || ( index >= CS_PLAYERS && index < CS_PLAYERS + MAX_CLIENTS );
+	return index < CS_MODELS || ( index >= CS_PLAYERS && index < CS_PARTICLES );
 }
 
 void CL_WebConfigstring( int index )
