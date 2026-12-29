@@ -576,6 +576,21 @@ void CalculateRanks( void );
 qboolean SpotWouldTelefrag( gentity_t *spot );
 
 //
+// g_cmds.c
+//
+char	*ConcatArgs( int start );
+
+//
+// g_relay.c
+//
+void G_InitRelay( void );
+void G_RelayPlayer( int clientNum );
+void G_RelayBegin( int clientNum );
+void G_RelayLeave( int clientNum );
+qboolean G_RelayCommand( int clientNum, const char *cmd );
+qboolean G_RelayConsole( const char *cmd );
+
+//
 // g_svcmds.c
 //
 qboolean	ConsoleCommand( void );

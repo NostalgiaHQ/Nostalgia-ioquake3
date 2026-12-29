@@ -469,7 +469,12 @@ char *CON_Input( void )
 	}
 	else if (stdin_active)
 	{
-		int     len;
+		// A pipe or a file: what is there may hold several lines, or end within one
+		static char pending[4096];
+		static int  pendingLen = 0;
+		static qboolean skipping = qfalse;
+		int     len, length;
+		char    *end;
 		fd_set  fdset;
 		struct timeval timeout;
 
@@ -477,19 +482,42 @@ char *CON_Input( void )
 		FD_SET(STDIN_FILENO, &fdset); // stdin
 		timeout.tv_sec = 0;
 		timeout.tv_usec = 0;
-		if(select (STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) == -1 || !FD_ISSET(STDIN_FILENO, &fdset))
-			return NULL;
+		if(pendingLen < sizeof(pending) &&
+			select (STDIN_FILENO + 1, &fdset, NULL, NULL, &timeout) != -1 && FD_ISSET(STDIN_FILENO, &fdset))
+		{
+			len = read(STDIN_FILENO, pending + pendingLen, sizeof(pending) - pendingLen);
+			if (len > 0)
+				pendingLen += len;
+			else if (len == 0 && !memchr(pending, '\n', pendingLen))
+			{ // eof!
+				stdin_active = qfalse;
+				return NULL;
+			}
+		}
 
-		len = read(STDIN_FILENO, text, sizeof(text));
-		if (len == 0)
-		{ // eof!
-			stdin_active = qfalse;
+		end = memchr(pending, '\n', pendingLen);
+		if (!end)
+		{
+			// A line longer than the server takes is dropped, up to its end
+			if (pendingLen == sizeof(pending))
+			{
+				pendingLen = 0;
+				skipping = qtrue;
+			}
 			return NULL;
 		}
 
-		if (len < 1)
-			return NULL;
-		text[len-1] = 0;    // rip off the /n and terminate
+		length = end - pending;
+		if (skipping || length >= sizeof(text))
+			text[0] = 0;
+		else
+		{
+			memcpy(text, pending, length);
+			text[length] = 0;
+		}
+		skipping = qfalse;
+		pendingLen -= length + 1;
+		memmove(pending, end + 1, pendingLen);
 
 		return text;
 	}

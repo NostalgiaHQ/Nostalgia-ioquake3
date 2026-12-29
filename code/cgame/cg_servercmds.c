@@ -1111,6 +1111,11 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+	// for the page around the game: the admins' menu
+	if ( !strcmp( cmd, "oa" ) ) {
+		return;
+	}
+
 	CG_Printf( "Unknown client game command: %s\n", cmd );
 }
 
