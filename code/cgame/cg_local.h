@@ -1375,6 +1375,12 @@ void CG_DrawWeaponSelect( void );
 void CG_OutOfAmmoChange( void );	// should this be in pmove?
 
 //
+// cg_signs.c
+//
+void	CG_LoadSigns( void );
+void	CG_AddSigns( void );
+
+//
 // cg_marks.c
 //
 void	CG_InitMarkPolys( void );
