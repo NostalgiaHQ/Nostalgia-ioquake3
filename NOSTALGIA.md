@@ -19,12 +19,13 @@ December 2026:
 | `code/client/cl_web.c`, `cl_main.c`, `cl_cgame.c`, `cl_parse.c`, `client.h` | Under Emscripten the engine tells the page what a HUD of its own needs, when the page has `Module.onSnap`. See [The page's HUD](#the-pages-hud). |
 | `code/cgame/cg_draw.c` | With `cg_draw2D 0` the game's code still looks for the player under the crosshair, so that a HUD drawn by the page can name them. This one is in every build. |
 | `code/game/g_relay.c`, `g_client.c`, `g_cmds.c`, `g_svcmds.c`, `cgame/cg_servercmds.c` | A server started with a secret in `nostalgia_relay` tells the program that runs it who is here and which admin commands they send, and carries out what that program says: the admins and the bans are the program's. The lines are described at the top of `g_relay.c`. Without the secret nothing changes. |
+| `code/cgame/cg_signs.c`, `cg_main.c`, `cg_view.c` | Pictures on a map's walls, from the server's pack: where they hang is in `signs/<map>.txt`, described at the top of `cg_signs.c`, and the picture is the shader `nostalgia/sign`. A game without that file has none. |
 | `code/sys/con_tty.c` | A server whose input is a pipe reads it a line at a time. Upstream takes up to 256 bytes at once, which may hold several lines or cut one in half. |
 | `code/sys/con_win32.c` | On Windows a server whose input is a pipe reads its commands from it, a line at a time, as the other systems' servers do, and prints as they do. In a console window nothing changes. |
 | `cmake/platforms/macos.cmake` | A build without the client skips the macOS app bundle step. |
 | `.github/workflows/` | Upstream's `build.yml` is replaced by `engine.yml`, which builds only what Nostalgia installs and checks that each server takes commands from a pipe (`.github/pipe-check.mjs`). |
 
-Native builds behave as upstream's do, but for the console's pipe, the admins' relay (off without its secret) and the crosshair's player with `cg_draw2D 0`:
+Native builds behave as upstream's do, but for the console's pipe, the admins' relay (off without its secret), the signs (none without their pack) and the crosshair's player with `cg_draw2D 0`:
 the other changes to the engine's code are inside `#ifdef __EMSCRIPTEN__`.
 
 ### The page's HUD
