@@ -1645,6 +1645,9 @@ void RE_EndRegistration( void ) {
 	if (!ri.Sys_LowPhysicalMemory()) {
 		RB_ShowImages();
 	}
+#ifdef __EMSCRIPTEN__
+	RB_WarmUp();
+#endif
 }
 
 

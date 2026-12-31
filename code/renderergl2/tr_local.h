@@ -1869,8 +1869,13 @@ static ID_INLINE qboolean ShaderRequiresCPUDeforms(const shader_t * shader)
 		{
 			case DEFORM_WAVE:
 			case DEFORM_BULGE:
+#ifdef __EMSCRIPTEN__
+				// the test below is false in about one frame of 125, and the programs only that frame uses would stop the picture
+				return qtrue;
+#else
 				// need CPU deforms at high level-times to avoid floating point percision loss
 				return ( backEnd.refdef.floatTime != (float)backEnd.refdef.floatTime );
+#endif
 
 			default:
 				return qtrue;
@@ -2107,6 +2112,10 @@ void RB_InstantQuad( vec4_t quadVerts[4] );
 void RB_InstantQuad2(vec4_t quadVerts[4], vec2_t texCoords[4]);
 
 void RB_ShowImages( void );
+void RB_SetGL2D( void );
+#ifdef __EMSCRIPTEN__
+void RB_WarmUp( void );
+#endif
 
 
 /*
